@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) The pliron-common-dialects contributors
 
-//! Optimizations tests for `cf` and `index` dialects ops.
+//! Optimizations tests for `cf`, `index` and `arith` dialects ops.
 
 use pliron::{
     builtin::ops::ModuleOp,
@@ -43,9 +43,9 @@ fn parse_module(ctx: &mut Context, input_ir: &str) -> ModuleOp {
     module_op
 }
 
-/// Check that SCCP and DCE fold the `index` ops on constant operands.
+/// Check that SCCP and DCE fold the `index` and `arith` ops on constant operands.
 #[test]
-fn test_index_ops_sccp_and_dce() {
+fn test_index_and_arith_ops_sccp_and_dce() {
     init_env_logger_for_tests!();
     let ctx = &mut Context::new();
 
@@ -83,6 +83,23 @@ fn test_index_ops_sccp_and_dce() {
                 quot = index.divu c3, c0 : index.index;
                 res = index.to_integer quot to builtin.integer i64;
                 llvm.return res
+            };
+            llvm.func @arith_fold: llvm.func <builtin.integer i32 () variadic = false> [] {
+              ^entry():
+                c1 = builtin.constant <builtin.integer <1: i32>> : builtin.integer i32;
+                c3 = builtin.constant <builtin.integer <3: i32>> : builtin.integer i32;
+                c4 = builtin.constant <builtin.integer <4: i32>> : builtin.integer i32;
+                max = builtin.constant <builtin.integer <2147483647: i32>> : builtin.integer i32;
+                sum = arith.addi c3, c4 : builtin.integer i32;
+                wrapped = arith.addi max, c1 : builtin.integer i32;
+                res = arith.addi sum, wrapped : builtin.integer i32;
+                llvm.return res
+            };
+            llvm.func @arith_no_fold: llvm.func <builtin.integer i32 (builtin.integer i32) variadic = false> [] {
+              ^entry(n : builtin.integer i32):
+                c3 = builtin.constant <builtin.integer <3: i32>> : builtin.integer i32;
+                sum = arith.addi n, c3 : builtin.integer i32;
+                llvm.return sum
             }
         }
         "#,
@@ -93,8 +110,9 @@ fn test_index_ops_sccp_and_dce() {
     dce(module_op.get_operation(), ctx).expect_ok(ctx);
     verify_op(&module_op, ctx).expect_ok(ctx);
 
-    // `@index_fold` must fold to a constant.
-    // `@index_no_fold` and `@index_div_by_zero` must not fold.
+    // `@index_fold` and `@arith_fold` must fold to a constant, and the
+    // `arith.addi` of `i32::MAX` and 1 must wrap.
+    // `@index_no_fold`, `@index_div_by_zero` and `@arith_no_fold` must not fold.
     expect![[r#"
         builtin.module @test_module 
         {
@@ -103,8 +121,8 @@ fn test_index_ops_sccp_and_dce() {
               [] 
             {
               ^entry_block2v1() !1:
-                res_v25 = builtin.constant <builtin.integer <4: i64>> : builtin.integer i64 !2;
-                llvm.return res_v25 !3
+                res_v35 = builtin.constant <builtin.integer <4: i64>> : builtin.integer i64 !2;
+                llvm.return res_v35 !3
             } !4;
             llvm.func @index_no_fold: llvm.func <builtin.integer i64(builtin.integer i64) variadic = false>
               [] 
@@ -125,7 +143,22 @@ fn test_index_ops_sccp_and_dce() {
                 quot_v17 = index.divu c3_v15, c0_v16 : index.index  !15;
                 res_v18 = index.to_integer quot_v17 to builtin.integer i64 !16;
                 llvm.return res_v18 !17
-            } !18
+            } !18;
+            llvm.func @arith_fold: llvm.func <builtin.integer i32() variadic = false>
+              [] 
+            {
+              ^entry_block5v1() !19:
+                res_v38 = builtin.constant <builtin.integer <-2147483641: i32>> : builtin.integer i32 !20;
+                llvm.return res_v38 !21
+            } !22;
+            llvm.func @arith_no_fold: llvm.func <builtin.integer i32(builtin.integer i32) variadic = false>
+              [] 
+            {
+              ^entry_block6v1(n_v26: builtin.integer i32) !23:
+                c3_v27 = builtin.constant <builtin.integer <3: i32>> : builtin.integer i32 !24;
+                sum_v28 = arith.addi n_v26, c3_v27 : builtin.integer i32 !25;
+                llvm.return sum_v28 !26
+            } !27
         }"#]].assert_eq(&module_op.disp(ctx).to_string());
 }
 
