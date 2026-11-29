@@ -28,10 +28,11 @@ use pliron::{
     verify_err,
 };
 
-/// Integer addition, modulo 2^n where n is the bitwidth.
+/// Integer addition: `res = (lhs + rhs) mod 2^n`, where `n` is the bitwidth.
 ///
-/// Operands are treated as bit patterns, so the same result is correct for
-/// both signed (two's complement) and unsigned interpretations.
+/// The operands are interpreted as unsigned bitvectors. Two's complement integer
+/// representation ensures that the operation is applicable to both signed and
+/// unsigned interpretations of the operands.
 ///
 /// ### Operands:
 ///
@@ -60,7 +61,7 @@ use pliron::{
 pub struct AddIOp;
 
 impl AddIOp {
-    /// Create a new [AddIOp] that computes `lhs + rhs`.
+    /// Create a new [AddIOp] to compute `lhs + rhs`.
     pub fn new(ctx: &mut Context, lhs: Value, rhs: Value) -> Self {
         Operation::new_op::<Self>(ctx, vec![lhs.get_type(ctx)], vec![lhs, rhs], vec![], 0)
     }
@@ -89,10 +90,8 @@ impl Verify for AddIOp {
 /// Verification errors for integer binary arith ops.
 #[derive(Debug, thiserror::Error)]
 pub enum IntBinOpVerifyErr {
-    /// The operand integer type is signed or unsigned.
     #[error("Integer binary arithmetic Op operand must be a signless integer")]
     NotSignless,
-    /// The operand integer type has zero bitwidth.
     #[error("Integer binary arithmetic Op operand must have a non-zero bitwidth")]
     ZeroWidth,
 }
@@ -136,6 +135,4 @@ impl ConstFoldInterface for AddIOp {
     }
 }
 
-// [AddIOp] only computes a value from its operands, so it is safe to
-// erase when its result is unused.
 impl_no_self_side_effects!(AddIOp);

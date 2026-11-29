@@ -21,8 +21,8 @@ use pliron_llvm::{
 
 use crate::arith::ops::AddIOp;
 
-/// [AddIOp] lowers to [AddOp] with no overflow flags,
-/// since [AddIOp] wraps on overflow.
+/// [AddIOp] lowers to [AddOp] with no overflow flags.
+/// ([AddIOp] wraps on overflow)
 #[op_interface_impl]
 impl ToLLVMDialect for AddIOp {
     fn rewrite(
