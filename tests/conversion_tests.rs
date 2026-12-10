@@ -4,6 +4,8 @@
 //! Tests for verifying the correctness of [CFToLLVM] rewrite patterns
 //! that convert control flow operations to their LLVM IR counterparts.
 
+#![cfg(feature = "llvm")]
+
 use pliron::{
     builtin::{
         op_interfaces::{RegionBranchOpInterface, RegionSuccessor, SingleBlockRegionVerifyErr},

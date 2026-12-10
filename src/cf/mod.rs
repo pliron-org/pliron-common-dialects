@@ -11,6 +11,7 @@ use pliron::{context::Context, result::Result};
 
 pub mod op_interfaces;
 pub mod ops;
+#[cfg(feature = "llvm")]
 pub mod to_llvm;
 
 /// Interface for rewriting to CF dialect.

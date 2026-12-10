@@ -30,6 +30,9 @@ jobs:
     - name: Clippy
       run: cargo clippy --workspace --all-targets -- -D warnings
 
+    - name: Clippy (without LLVM)
+      run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+
     - name: Build
       run: RUSTFLAGS="-D warnings" cargo build --workspace --verbose
 
@@ -41,4 +44,7 @@ jobs:
 
     - name: Documentation
       run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace
+
+    - name: Documentation (without LLVM)
+      run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-default-features
 

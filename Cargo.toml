@@ -8,9 +8,14 @@ repository = "https://github.com/pliron-org/pliron-common-dialects"
 categories = ["compilers"]
 keywords = ["pliron", "mlir", "dialect", "compiler"]
 
+[features]
+default = ["llvm"]
+# LLVM Dialect lowering
+llvm = ["dep:pliron-llvm"]
+
 [dependencies]
 pliron = { git = "https://github.com/pliron-org/pliron.git" }
-pliron-llvm = { git = "https://github.com/pliron-org/pliron.git" }
+pliron-llvm = { git = "https://github.com/pliron-org/pliron.git", optional = true }
 thiserror = "2"
 
 [dev-dependencies]
