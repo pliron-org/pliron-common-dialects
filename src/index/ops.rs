@@ -23,11 +23,11 @@ use pliron::{
     operation::Operation,
     opts::{canonicalize::CanonicalizeInterface, constants::ConstFoldInterface},
     result::Result,
+    r#type::TypeHandle,
     utils::apint::APInt,
     value::Value,
     verify_err,
 };
-use pliron_llvm::op_interfaces::CastOpInterface;
 
 use crate::index::{
     attributes::{ConstantIndexAttr, known_constant_index},
@@ -69,7 +69,6 @@ impl IndexConstantOp {
         OneOpdInterface,
         OneResultInterface,
         NResultsInterface<1>,
-        CastOpInterface,
         AllOperandsOfType<IndexType>,
         AllResultsOfType<IntegerType>
     ],
@@ -82,6 +81,14 @@ pub enum IndexIntegerCastError {
     #[error("Integer type in casting must be \"builtin.integer i64\"")]
     InvalidIntegerType,
 }
+
+impl IndexToIntegerOp {
+    /// Create a new [IndexToIntegerOp] to convert `operand` to `res_type`.
+    pub fn new(ctx: &mut Context, operand: Value, res_type: TypeHandle) -> Self {
+        Operation::new_op::<Self>(ctx, vec![res_type], vec![operand], vec![], 0)
+    }
+}
+
 impl Verify for IndexToIntegerOp {
     fn verify(&self, ctx: &Context) -> Result<()> {
         let result_ty = self.result_type(ctx).deref(ctx);
@@ -106,13 +113,19 @@ impl Verify for IndexToIntegerOp {
         OneOpdInterface,
         OneResultInterface,
         NResultsInterface<1>,
-        CastOpInterface,
         AllOperandsOfType<IntegerType>,
         AllResultsOfType<IndexType>
     ],
     format = "$0 ` : ` type($0)",
 )]
 pub struct IntegerToIndexOp;
+
+impl IntegerToIndexOp {
+    /// Create a new [IntegerToIndexOp] to convert `operand` to `res_type`.
+    pub fn new(ctx: &mut Context, operand: Value, res_type: TypeHandle) -> Self {
+        Operation::new_op::<Self>(ctx, vec![res_type], vec![operand], vec![], 0)
+    }
+}
 
 impl Verify for IntegerToIndexOp {
     fn verify(&self, ctx: &Context) -> Result<()> {

@@ -3,6 +3,8 @@
 
 //! Optimizations tests for `cf`, `index` and `arith` dialects ops.
 
+#![cfg(feature = "llvm")]
+
 use pliron::{
     builtin::ops::ModuleOp,
     combine::Parser,

@@ -4,4 +4,5 @@
 //! Arith dialect defintion.
 
 pub mod ops;
+#[cfg(feature = "llvm")]
 pub mod to_llvm;

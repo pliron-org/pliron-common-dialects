@@ -5,5 +5,6 @@
 
 pub mod attributes;
 pub mod ops;
+#[cfg(feature = "llvm")]
 pub mod to_llvm;
 pub mod types;

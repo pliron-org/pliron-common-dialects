@@ -6,7 +6,7 @@
 use std::ops::Range;
 
 use pliron::{
-    attribute::{AttrObj, Attribute},
+    attribute::{AttrObj, Attribute, attr_cast},
     basic_block::BasicBlock,
     builtin::{
         attributes::IntegerAttr,
@@ -62,11 +62,10 @@ use pliron::{
     },
 };
 
-use pliron_llvm::attributes::{PoisonAttr, UndefAttr};
-
 use crate::{
     cf::op_interfaces::{YieldingOp, YieldingRegions},
     index::{attributes::known_constant_index, ops::try_match_constant_index, types::IndexType},
+    ub::attr_interfaces::PoisonAttrInterface,
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -1821,7 +1820,14 @@ impl BranchOpFoldInterface for BrOp {
 
 /// Is `attr` an `undef` or a `poison` value?
 fn is_undef_or_poison_attr(attr: &dyn Attribute) -> bool {
-    attr.downcast_ref::<UndefAttr>().is_some() || attr.downcast_ref::<PoisonAttr>().is_some()
+    #[cfg(feature = "llvm")]
+    if attr
+        .downcast_ref::<pliron_llvm::attributes::UndefAttr>()
+        .is_some()
+    {
+        return true;
+    }
+    attr_cast::<dyn PoisonAttrInterface>(attr).is_some_and(|attr| attr.is_poison())
 }
 
 impl CondBrOp {
