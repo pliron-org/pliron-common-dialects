@@ -211,6 +211,28 @@ impl IndexDivUOp {
     }
 }
 
+/// Minimum of two [IndexType] values, compared as unsigned integers.
+#[pliron_op(
+    name = "index.minu",
+    interfaces = [
+        NOpdsInterface<2>,
+        OneResultInterface,
+        AllOperandsOfType<IndexType>,
+        AllResultsOfType<IndexType>,
+    ],
+    format = "$0 `, ` $1 ` : ` type($0)",
+    verifier = "succ",
+)]
+pub struct IndexMinUOp;
+
+impl IndexMinUOp {
+    /// Create a new IndexMinUOp to compute `min(lhs, rhs)`.
+    pub fn new(ctx: &mut Context, lhs: Value, rhs: Value) -> Self {
+        let result_ty = IndexType::get(ctx).into();
+        Operation::new_op::<Self>(ctx, vec![result_ty], vec![lhs, rhs], vec![], 0)
+    }
+}
+
 /// Bit width (post lowering to LLVM integer) of [IndexType] values.
 const INDEX_BITWIDTH: NonZero<usize> = NonZero::new(64).unwrap();
 
@@ -369,6 +391,26 @@ impl ConstFoldInterface for IndexDivUOp {
     }
 }
 
+#[op_interface_impl]
+impl ConstFoldInterface for IndexMinUOp {
+    fn check_fold(
+        &self,
+        _ctx: &Context,
+        operand_attrs: &[Option<AttrObj>],
+    ) -> Vec<Option<AttrObj>> {
+        check_fold_index_bin_op(operand_attrs, |lhs, rhs| Some(lhs.min(rhs)))
+    }
+
+    fn fold_in_place(
+        &self,
+        ctx: &mut Context,
+        operand_attrs: &[Option<AttrObj>],
+        rewriter: &mut dyn Rewriter,
+    ) -> IRStatus {
+        self.fold_with_materialization(ctx, operand_attrs, rewriter)
+    }
+}
+
 /// Try and match `value` to a constant index.
 pub fn try_match_constant_index(ctx: &Context, value: Value) -> Option<u64> {
     let def = value.defining_op()?;
@@ -442,6 +484,37 @@ impl CanonicalizeInterface for IndexDivUOp {
     }
 }
 
+/// - `minu x, x` simplifies to `x`.
+/// - `minu c, x` canonicalizes to `minu x, c`, for a constant `c`.
+/// - `minu x, 0` simplifies to `0`.
+/// - `minu x, u64::MAX` simplifies to `x`.
+#[op_interface_impl]
+impl CanonicalizeInterface for IndexMinUOp {
+    fn canonicalize(&self, ctx: &mut Context, rewriter: &mut dyn Rewriter) -> IRStatus {
+        let op = self.get_operation();
+        let lhs = op.deref(ctx).get_operand(0);
+        let rhs = op.deref(ctx).get_operand(1);
+        if lhs == rhs {
+            rewriter.replace_operation_with_values(ctx, op, vec![lhs]);
+            return IRStatus::Changed;
+        }
+        match (
+            try_match_constant_index(ctx, lhs),
+            try_match_constant_index(ctx, rhs),
+        ) {
+            (Some(_), None) => {
+                Operation::replace_operand(op, ctx, 0, rhs);
+                Operation::replace_operand(op, ctx, 1, lhs);
+                rewriter.notify_operation_modified(ctx, op);
+            }
+            (_, Some(0)) => rewriter.replace_operation_with_values(ctx, op, vec![rhs]),
+            (_, Some(u64::MAX)) => rewriter.replace_operation_with_values(ctx, op, vec![lhs]),
+            _ => return IRStatus::Unchanged,
+        }
+        IRStatus::Changed
+    }
+}
+
 /// `index.to_integer (index.from_integer x)` simplifies to `x`.
 #[op_interface_impl]
 impl CanonicalizeInterface for IndexToIntegerOp {
@@ -483,4 +556,5 @@ impl_no_self_side_effects!(
     IndexAddOp,
     IndexMulOp,
     IndexDivUOp,
+    IndexMinUOp,
 );

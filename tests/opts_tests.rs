@@ -64,7 +64,8 @@ fn test_index_and_arith_ops_sccp_and_dce() {
                 prod = index.mul sum, c3 : index.index;
                 quot = index.divu prod, c4 : index.index;
                 max = index.constant <index.constant 18446744073709551615> : index.index;
-                wrapped = index.add max, quot : index.index;
+                least = index.minu max, quot : index.index;
+                wrapped = index.add max, least : index.index;
                 int = index.to_integer wrapped to builtin.integer i64;
                 idx = index.from_integer int : index.index;
                 res = index.to_integer idx to builtin.integer i64;
@@ -123,43 +124,43 @@ fn test_index_and_arith_ops_sccp_and_dce() {
               [] 
             {
               ^entry_block2v1() !1:
-                res_v35 = builtin.constant <builtin.integer <4: i64>> : builtin.integer i64 !2;
-                llvm.return res_v35 !3
+                res_v37 = builtin.constant <builtin.integer <4: i64>> : builtin.integer i64 !2;
+                llvm.return res_v37 !3
             } !4;
             llvm.func @index_no_fold: llvm.func <builtin.integer i64(builtin.integer i64) variadic = false>
               [] 
             {
-              ^entry_block3v1(n_v10: builtin.integer i64) !5:
-                c3_v11 = index.constant <index.constant 3> : index.index  !6;
-                n_idx_v12 = index.from_integer n_v10 : index.index  !7;
-                sum_v13 = index.add n_idx_v12, c3_v11 : index.index  !8;
-                res_v14 = index.to_integer sum_v13 to builtin.integer i64 !9;
-                llvm.return res_v14 !10
+              ^entry_block3v1(n_v11: builtin.integer i64) !5:
+                c3_v12 = index.constant <index.constant 3> : index.index  !6;
+                n_idx_v13 = index.from_integer n_v11 : index.index  !7;
+                sum_v14 = index.add n_idx_v13, c3_v12 : index.index  !8;
+                res_v15 = index.to_integer sum_v14 to builtin.integer i64 !9;
+                llvm.return res_v15 !10
             } !11;
             llvm.func @index_div_by_zero: llvm.func <builtin.integer i64() variadic = false>
               [] 
             {
               ^entry_block4v1() !12:
-                c3_v15 = index.constant <index.constant 3> : index.index  !13;
-                c0_v16 = index.constant <index.constant 0> : index.index  !14;
-                quot_v17 = index.divu c3_v15, c0_v16 : index.index  !15;
-                res_v18 = index.to_integer quot_v17 to builtin.integer i64 !16;
-                llvm.return res_v18 !17
+                c3_v16 = index.constant <index.constant 3> : index.index  !13;
+                c0_v17 = index.constant <index.constant 0> : index.index  !14;
+                quot_v18 = index.divu c3_v16, c0_v17 : index.index  !15;
+                res_v19 = index.to_integer quot_v18 to builtin.integer i64 !16;
+                llvm.return res_v19 !17
             } !18;
             llvm.func @arith_fold: llvm.func <builtin.integer i32() variadic = false>
               [] 
             {
               ^entry_block5v1() !19:
-                res_v38 = builtin.constant <builtin.integer <-2147483641: i32>> : builtin.integer i32 !20;
-                llvm.return res_v38 !21
+                res_v40 = builtin.constant <builtin.integer <-2147483641: i32>> : builtin.integer i32 !20;
+                llvm.return res_v40 !21
             } !22;
             llvm.func @arith_no_fold: llvm.func <builtin.integer i32(builtin.integer i32) variadic = false>
               [] 
             {
-              ^entry_block6v1(n_v26: builtin.integer i32) !23:
-                c3_v27 = builtin.constant <builtin.integer <3: i32>> : builtin.integer i32 !24;
-                sum_v28 = arith.addi n_v26, c3_v27 : builtin.integer i32 !25;
-                llvm.return sum_v28 !26
+              ^entry_block6v1(n_v27: builtin.integer i32) !23:
+                c3_v28 = builtin.constant <builtin.integer <3: i32>> : builtin.integer i32 !24;
+                sum_v29 = arith.addi n_v27, c3_v28 : builtin.integer i32 !25;
+                llvm.return sum_v29 !26
             } !27
         }"#]].assert_eq(&module_op.disp(ctx).to_string());
 }
@@ -626,10 +627,16 @@ fn test_index_ops_canonicalize() {
                 m = index.mul c1, a : index.index;
                 z = index.mul m, c0 : index.index;
                 d = index.divu m, c1 : index.index;
-                s = index.add c5, d : index.index;
+                max = index.constant <index.constant 18446744073709551615> : index.index;
+                d_min = index.minu d, d : index.index;
+                d_max = index.minu max, d_min : index.index;
+                s = index.add c5, d_max : index.index;
+                z_min = index.minu s, c0 : index.index;
                 p = index.add s, z : index.index;
-                q = index.mul c5, p : index.index;
-                q_int = index.to_integer q to builtin.integer i64;
+                p_z = index.add p, z_min : index.index;
+                q = index.mul c5, p_z : index.index;
+                q_min = index.minu c5, q : index.index;
+                q_int = index.to_integer q_min to builtin.integer i64;
                 q_idx = index.from_integer q_int : index.index;
                 res = index.to_integer q_idx to builtin.integer i64;
                 llvm.return res
@@ -649,7 +656,7 @@ fn test_index_ops_canonicalize() {
     dce(module_op.get_operation(), ctx).expect_ok(ctx);
     verify_op(&module_op, ctx).expect_ok(ctx);
 
-    // `@index_canonicalize` must reduce to `(n + 5) * 5`, with constants on the rhs.
+    // `@index_canonicalize` must reduce to `min((n + 5) * 5, 5)`, with constants on the rhs.
     // `@cast_round_trip` must return `n`.
     expect![[r#"
         builtin.module @test_module 
@@ -661,17 +668,18 @@ fn test_index_ops_canonicalize() {
               ^entry_block2v1(n_v0: builtin.integer i64) !1:
                 c5_v3 = index.constant <index.constant 5> : index.index  !2;
                 n_idx_v4 = index.from_integer n_v0 : index.index  !3;
-                s_v9 = index.add n_idx_v4, c5_v3 : index.index  !4;
-                q_v11 = index.mul s_v9, c5_v3 : index.index  !5;
-                res_v14 = index.to_integer q_v11 to builtin.integer i64 !6;
-                llvm.return res_v14 !7
-            } !8;
+                s_v12 = index.add n_idx_v4, c5_v3 : index.index  !4;
+                q_v16 = index.mul s_v12, c5_v3 : index.index  !5;
+                q_min_v17 = index.minu q_v16, c5_v3 : index.index  !6;
+                res_v20 = index.to_integer q_min_v17 to builtin.integer i64 !7;
+                llvm.return res_v20 !8
+            } !9;
             llvm.func @cast_round_trip: llvm.func <builtin.integer i64(builtin.integer i64) variadic = false>
               [] 
             {
-              ^entry_block3v1(n_v15: builtin.integer i64) !9:
-                llvm.return n_v15 !10
-            } !11
+              ^entry_block3v1(n_v21: builtin.integer i64) !10:
+                llvm.return n_v21 !11
+            } !12
         }"#]].assert_eq(&module_op.disp(ctx).to_string());
 }
 

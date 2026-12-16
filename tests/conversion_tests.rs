@@ -90,11 +90,12 @@ fn test_for_op_to_llvm_conversion() {
                     c6 = index.mul c2, c3 : index.index;
                     c10 = index.add c6, c4 : index.index;
                     c5 = index.divu c10, c2 : index.index;
+                    ub = index.minu c10, c5 : index.index;
                     c1 = index.constant <index.constant 1> : index.index;
                     init = builtin.constant <builtin.single 1.0> : builtin.fp32;
                     inc = builtin.constant <builtin.single 3.5> : builtin.fp32;
                     
-                    result = cf.for c0 to c5 step c1 (init) {
+                    result = cf.for c0 to ub step c1 (init) {
                         ^entry(iv : index.index, iter_arg : builtin.fp32):
                             next = llvm.fadd <FAST> iter_arg, inc : builtin.fp32;
                             cf.yield next
@@ -135,38 +136,39 @@ fn test_for_op_to_llvm_conversion() {
               [] 
             {
               ^entry_block2v1() !1:
-                c0_v30 = llvm.constant <builtin.integer <0: i64>> : builtin.integer i64 !2;
-                c2_v21 = llvm.constant <builtin.integer <2: i64>> : builtin.integer i64 !3;
-                c3_v22 = llvm.constant <builtin.integer <3: i64>> : builtin.integer i64 !4;
-                c4_v24 = llvm.constant <builtin.integer <4: i64>> : builtin.integer i64 !5;
-                c6_v23 = llvm.mul c2_v21, c3_v22 <{nsw=false,nuw=false}>: builtin.integer i64 !6;
-                c10_v25 = llvm.add c6_v23, c4_v24 <{nsw=false,nuw=false}>: builtin.integer i64 !7;
-                c5_v26 = llvm.udiv c10_v25, c2_v21 : builtin.integer i64 !8;
-                c1_v31 = llvm.constant <builtin.integer <1: i64>> : builtin.integer i64 !9;
-                init_v28 = llvm.constant <builtin.single 1> : builtin.fp32  !10;
-                inc_v29 = llvm.constant <builtin.single 3.5> : builtin.fp32  !11;
-                llvm.br ^for_op_header_block6v1(c0_v30, init_v28)
+                c0_v32 = llvm.constant <builtin.integer <0: i64>> : builtin.integer i64 !2;
+                c2_v22 = llvm.constant <builtin.integer <2: i64>> : builtin.integer i64 !3;
+                c3_v23 = llvm.constant <builtin.integer <3: i64>> : builtin.integer i64 !4;
+                c4_v25 = llvm.constant <builtin.integer <4: i64>> : builtin.integer i64 !5;
+                c6_v24 = llvm.mul c2_v22, c3_v23 <{nsw=false,nuw=false}>: builtin.integer i64 !6;
+                c10_v26 = llvm.add c6_v24, c4_v25 <{nsw=false,nuw=false}>: builtin.integer i64 !7;
+                c5_v27 = llvm.udiv c10_v26, c2_v22 : builtin.integer i64 !8;
+                ub_v28 = llvm.call_intrinsic @"llvm.umin.i64" (c10_v26, c5_v27) : llvm.func <builtin.integer i64(builtin.integer i64, builtin.integer i64) variadic = false> !9;
+                c1_v33 = llvm.constant <builtin.integer <1: i64>> : builtin.integer i64 !10;
+                init_v30 = llvm.constant <builtin.single 1> : builtin.fp32  !11;
+                inc_v31 = llvm.constant <builtin.single 3.5> : builtin.fp32  !12;
+                llvm.br ^for_op_header_block6v1(c0_v32, init_v30)
 
-              ^for_op_header_block6v1(v32: builtin.integer i64, result_v33: builtin.fp32 ) !12:
-                v34 = llvm.icmp v32 <ULT> c5_v26 : builtin.integer i1;
-                llvm.cond_br if v34 ^entry_block3v1(v32, result_v33) else ^entry_split_block5v1()
+              ^for_op_header_block6v1(v34: builtin.integer i64, result_v35: builtin.fp32 ) !13:
+                v36 = llvm.icmp v34 <ULT> ub_v28 : builtin.integer i1;
+                llvm.cond_br if v36 ^entry_block3v1(v34, result_v35) else ^entry_split_block5v1()
 
-              ^entry_block3v1(iv_v11: builtin.integer i64, iter_arg_v12: builtin.fp32 ) !13:
-                next_v13 = llvm.fadd <NNAN | NINF | NSZ | ARCP | CONTRACT | AFN | REASSOC> iter_arg_v12, inc_v29 : builtin.fp32  !14;
-                v35 = llvm.add iv_v11, c1_v31 <{nsw=false,nuw=false}>: builtin.integer i64;
-                llvm.br ^for_op_header_block6v1(v35, next_v13)
+              ^entry_block3v1(iv_v12: builtin.integer i64, iter_arg_v13: builtin.fp32 ) !14:
+                next_v14 = llvm.fadd <NNAN | NINF | NSZ | ARCP | CONTRACT | AFN | REASSOC> iter_arg_v13, inc_v31 : builtin.fp32  !15;
+                v37 = llvm.add iv_v12, c1_v33 <{nsw=false,nuw=false}>: builtin.integer i64;
+                llvm.br ^for_op_header_block6v1(v37, next_v14)
 
               ^entry_split_block5v1():
-                llvm.return result_v33 !15
-            } !16;
+                llvm.return result_v35 !16
+            } !17;
             llvm.func @test_addi: llvm.func <builtin.integer i32(builtin.integer i32, builtin.integer i32) variadic = false>
               [] 
             {
-              ^entry_block4v1(a_v14: builtin.integer i32, b_v15: builtin.integer i32) !17:
-                s_v36 = llvm.add a_v14, b_v15 <{nsw=false,nuw=false}>: builtin.integer i32 !18;
-                llvm.return s_v36 !19
-            } !20
-        } !21
+              ^entry_block4v1(a_v15: builtin.integer i32, b_v16: builtin.integer i32) !18:
+                s_v38 = llvm.add a_v15, b_v16 <{nsw=false,nuw=false}>: builtin.integer i32 !19;
+                llvm.return s_v38 !20
+            } !21
+        } !22
 
         outlined_attributes:
         !0 = @[<in-memory>: line: 3, column: 15], []
@@ -178,19 +180,20 @@ fn test_for_op_to_llvm_conversion() {
         !6 = @[<in-memory>: line: 10, column: 21], [builtin_given_names = builtin.given_names [c6]]
         !7 = @[<in-memory>: line: 11, column: 21], [builtin_given_names = builtin.given_names [c10]]
         !8 = @[<in-memory>: line: 12, column: 21], [builtin_given_names = builtin.given_names [c5]]
-        !9 = @[<in-memory>: line: 13, column: 21], [builtin_given_names = builtin.given_names [c1]]
-        !10 = @[<in-memory>: line: 14, column: 21], [builtin_given_names = builtin.given_names [init]]
-        !11 = @[<in-memory>: line: 15, column: 21], [builtin_given_names = builtin.given_names [inc]]
-        !12 = @[<in-memory>: line: 17, column: 21], [builtin_given_names = builtin.given_names [?, result]]
-        !13 = @[<in-memory>: line: 18, column: 25], [builtin_given_names = builtin.given_names [iv, iter_arg]]
-        !14 = @[<in-memory>: line: 19, column: 29], [builtin_given_names = builtin.given_names [next]]
-        !15 = @[<in-memory>: line: 23, column: 21], []
-        !16 = @[<in-memory>: line: 4, column: 17], []
-        !17 = @[<in-memory>: line: 26, column: 19], [builtin_given_names = builtin.given_names [a, b]]
-        !18 = @[<in-memory>: line: 27, column: 21], [builtin_given_names = builtin.given_names [s]]
-        !19 = @[<in-memory>: line: 28, column: 21], []
-        !20 = @[<in-memory>: line: 25, column: 17], []
-        !21 = @[<in-memory>: line: 2, column: 13], []
+        !9 = @[<in-memory>: line: 13, column: 21], [builtin_given_names = builtin.given_names [ub]]
+        !10 = @[<in-memory>: line: 14, column: 21], [builtin_given_names = builtin.given_names [c1]]
+        !11 = @[<in-memory>: line: 15, column: 21], [builtin_given_names = builtin.given_names [init]]
+        !12 = @[<in-memory>: line: 16, column: 21], [builtin_given_names = builtin.given_names [inc]]
+        !13 = @[<in-memory>: line: 18, column: 21], [builtin_given_names = builtin.given_names [?, result]]
+        !14 = @[<in-memory>: line: 19, column: 25], [builtin_given_names = builtin.given_names [iv, iter_arg]]
+        !15 = @[<in-memory>: line: 20, column: 29], [builtin_given_names = builtin.given_names [next]]
+        !16 = @[<in-memory>: line: 24, column: 21], []
+        !17 = @[<in-memory>: line: 4, column: 17], []
+        !18 = @[<in-memory>: line: 27, column: 19], [builtin_given_names = builtin.given_names [a, b]]
+        !19 = @[<in-memory>: line: 28, column: 21], [builtin_given_names = builtin.given_names [s]]
+        !20 = @[<in-memory>: line: 29, column: 21], []
+        !21 = @[<in-memory>: line: 26, column: 17], []
+        !22 = @[<in-memory>: line: 2, column: 13], []
     "#]].assert_eq(&print_parsed);
 
     let llvm_ctx = LLVMContext::default();
@@ -208,30 +211,36 @@ fn test_for_op_to_llvm_conversion() {
 
         define float @test_for() {
         entry_block2v1:
+          %ub_v28 = call i64 @llvm.umin.i64(i64 10, i64 5)
           br label %for_op_header_block6v1
 
         for_op_header_block6v1:                           ; preds = %entry_block3v1, %entry_block2v1
-          %v32 = phi i64 [ 0, %entry_block2v1 ], [ %v35, %entry_block3v1 ]
-          %result_v33 = phi float [ 1.000000e+00, %entry_block2v1 ], [ %next_v13, %entry_block3v1 ]
-          %v34 = icmp ult i64 %v32, 5
-          br i1 %v34, label %entry_block3v1, label %entry_split_block5v1
+          %v34 = phi i64 [ 0, %entry_block2v1 ], [ %v37, %entry_block3v1 ]
+          %result_v35 = phi float [ 1.000000e+00, %entry_block2v1 ], [ %next_v14, %entry_block3v1 ]
+          %v36 = icmp ult i64 %v34, %ub_v28
+          br i1 %v36, label %entry_block3v1, label %entry_split_block5v1
 
         entry_block3v1:                                   ; preds = %for_op_header_block6v1
-          %iv_v11 = phi i64 [ %v32, %for_op_header_block6v1 ]
-          %iter_arg_v12 = phi float [ %result_v33, %for_op_header_block6v1 ]
-          %next_v13 = fadd fast float %iter_arg_v12, 3.500000e+00
-          %v35 = add i64 %iv_v11, 1
+          %iv_v12 = phi i64 [ %v34, %for_op_header_block6v1 ]
+          %iter_arg_v13 = phi float [ %result_v35, %for_op_header_block6v1 ]
+          %next_v14 = fadd fast float %iter_arg_v13, 3.500000e+00
+          %v37 = add i64 %iv_v12, 1
           br label %for_op_header_block6v1
 
         entry_split_block5v1:                             ; preds = %for_op_header_block6v1
-          ret float %result_v33
+          ret float %result_v35
         }
 
         define i32 @test_addi(i32 %0, i32 %1) {
         entry_block4v1:
-          %s_v36 = add i32 %0, %1
-          ret i32 %s_v36
+          %s_v38 = add i32 %0, %1
+          ret i32 %s_v38
         }
+
+        ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+        declare i64 @llvm.umin.i64(i64, i64) #0
+
+        attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
     "#]]
     .assert_eq(&llvm_ir.to_string());
 

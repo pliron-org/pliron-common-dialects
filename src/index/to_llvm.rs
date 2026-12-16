@@ -27,12 +27,15 @@ use pliron_llvm::{
     ToLLVMDialect, ToLLVMType,
     attributes::IntegerOverflowFlagsAttr,
     op_interfaces::{BinArithOp, IntBinArithOpWithOverflowFlag},
+    ops::CallIntrinsicOp,
+    types::FuncType,
 };
 
 use crate::index::{
     attributes::ConstantIndexAttr,
     ops::{
-        IndexAddOp, IndexConstantOp, IndexDivUOp, IndexMulOp, IndexToIntegerOp, IntegerToIndexOp,
+        IndexAddOp, IndexConstantOp, IndexDivUOp, IndexMinUOp, IndexMulOp, IndexToIntegerOp,
+        IntegerToIndexOp,
     },
     types::IndexType,
 };
@@ -157,6 +160,32 @@ impl ToLLVMDialect for IndexDivUOp {
         let div = pliron_llvm::ops::UDivOp::new(ctx, lhs, rhs);
         rewriter.insert_op(ctx, &div);
         rewriter.replace_operation(ctx, self.get_operation(), div.get_operation());
+        Ok(())
+    }
+}
+
+#[op_interface_impl]
+impl ToLLVMDialect for IndexMinUOp {
+    fn rewrite(
+        &self,
+        ctx: &mut Context,
+        rewriter: &mut DialectConversionRewriter,
+        _operands_info: &OperandsInfo,
+    ) -> Result<()> {
+        let (lhs, rhs) = {
+            let op = self.get_operation().deref(ctx);
+            (op.get_operand(0), op.get_operand(1))
+        };
+        let int_ty: TypeHandle = IntegerType::get(ctx, 64, Signedness::Signless).into();
+        let func_ty = FuncType::get(ctx, int_ty, vec![int_ty, int_ty], false);
+        let min = CallIntrinsicOp::new(
+            ctx,
+            "llvm.umin.i64".to_string().into(),
+            func_ty,
+            vec![lhs, rhs],
+        );
+        rewriter.insert_op(ctx, &min);
+        rewriter.replace_operation(ctx, self.get_operation(), min.get_operation());
         Ok(())
     }
 }
